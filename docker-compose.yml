@@ -1,0 +1,35 @@
+# MCP-сервер статистики ЕСИ.
+#   cp .env.example .env    # заполнить ESIA_*, PLATFORM_KEY, KYZMAT_URL, ALLOWED_ROLES
+#   docker compose up -d --build
+#   docker compose logs -f
+#   docker compose run --rm esia-mcp roles    # роли Kyzmat AI — из них выбрать ALLOWED_ROLES
+
+services:
+  esia-mcp:
+    build: .
+    image: esia-mcp:latest
+    container_name: esia-mcp
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      ADDR: ":8080"
+      METRICS_ADDR: ":9090"
+    ports:
+      # MCP-эндпоинт: http://localhost:${MCP_PORT}/mcp, пробы /healthz и /readyz. Порт хоста — MCP_PORT в .env.
+      - "${MCP_PORT:-8080}:8080"
+      # /metrics — только с этой машины, наружу не публикуем.
+      - "127.0.0.1:${METRICS_PORT:-9090}:9090"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Образ distroless (без оболочки и curl): healthcheck внутри контейнера не запустить.
+    # Проверка снаружи: curl -f http://localhost:${MCP_PORT}/readyz
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
